@@ -79,9 +79,12 @@ class ThreadFolderManager {
         // Replace invalid IMAP folder characters
         $title = preg_replace('/[\\\\\/:*?"<>|]/', '-', $title);
         
-        // Ensure reasonable length (max 80 chars for folder name)
+        // Ensure reasonable length (max 80 bytes for folder name). mb_strcut keeps the
+        // byte limit but never splits a multi-byte UTF-8 character - a half character
+        // is invalid UTF-8 that the IMAP server stores as '?', making the folder
+        // impossible to match against the server's folder list.
         if (strlen($title) > 80) {
-            $title = substr($title, 0, 77) . 'osv';
+            $title = mb_strcut($title, 0, 77, 'UTF-8') . 'osv';
         }
         
         return $thread->archived ? 'INBOX.Archive.' . $title : 'INBOX.' . $title;

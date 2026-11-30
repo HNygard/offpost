@@ -240,6 +240,24 @@ class ThreadFolderManagerTest extends TestCase {
         $this->assertEquals('INBOX.Test - ' . $expectedTitle, $folder);
     }
 
+    public function testGetThreadEmailFolderWithLongTitleDoesNotSplitMultibyteCharacter() {
+        // :: Setup
+        // 'Test - ' is 7 bytes, so the 77-byte cut falls on the first byte of the
+        // 3-byte en dash. Cutting it in half produced invalid UTF-8 which the IMAP
+        // server stored as '?', so the folder was never recognized as existing and
+        // createMailbox failed with ALREADYEXISTS on every run.
+        $thread = (object)[
+            'title' => str_repeat('a', 69) . '–' . str_repeat('b', 20),
+            'archived' => false
+        ];
+
+        // :: Act
+        $folder = ThreadFolderManager::getThreadEmailFolder('Test', $thread);
+
+        // :: Assert
+        $this->assertEquals('INBOX.Test - ' . str_repeat('a', 69) . 'osv', $folder);
+    }
+
     public function testCreateRequiredFoldersWithConcurrentOperations() {
         $threads = [
             (object)[
