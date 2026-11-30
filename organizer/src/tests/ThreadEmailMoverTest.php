@@ -117,6 +117,48 @@ class ThreadEmailMoverTest extends TestCase {
         $this->assertEmpty($unmatchedAddresses);
     }
 
+    public function testProcessMailboxReadsAddressesFromHeaderOnly() {
+        // :: Setup
+        // DMARC reports and unmatched emails stay in INBOX and are listed again on every run.
+        // Only their header may be downloaded, never the full message with attachments.
+        $dmarcEmail = $this->createMock(\Imap\ImapEmail::class);
+        $dmarcEmail->uid = 1;
+        $dmarcEmail->expects($this->once())
+            ->method('getEmailAddresses')
+            ->with("To: dmarc@offpost.no\r\n\r\n")
+            ->willReturn([self::DMARC_EMAIL]);
+
+        $matchedEmail = $this->createMock(\Imap\ImapEmail::class);
+        $matchedEmail->uid = 2;
+        $matchedEmail->expects($this->once())
+            ->method('getEmailAddresses')
+            ->with("To: test1@example.com\r\n\r\n")
+            ->willReturn(['test1@example.com']);
+
+        $this->mockEmailProcessor->method('getEmails')->willReturn([$dmarcEmail, $matchedEmail]);
+        $this->mockConnection->expects($this->exactly(2))
+            ->method('getRawHeader')
+            ->willReturnMap([
+                [1, "To: dmarc@offpost.no\r\n\r\n"],
+                [2, "To: test1@example.com\r\n\r\n"],
+            ]);
+        $this->mockConnection->expects($this->never())->method('getRawEmail');
+        $this->mockConnection->expects($this->never())->method('getBody');
+
+        $movedEmails = [];
+        $this->mockFolderManager->method('moveEmail')
+            ->willReturnCallback(function(int $uid, string $folder) use (&$movedEmails) {
+                $movedEmails[] = [$uid, $folder];
+            });
+
+        // :: Act
+        $result = $this->threadEmailMover->processMailbox('INBOX', ['test1@example.com' => 'INBOX.Test - Thread 1']);
+
+        // :: Assert
+        $this->assertEquals([], $result['unmatched']);
+        $this->assertEquals([[2, 'INBOX.Test - Thread 1']], $movedEmails, 'Only the matched email is moved');
+    }
+
     public function testProcessMailboxWithMultipleEmailAddresses() {
         // Create mock ImapEmail with multiple addresses
         $mockEmail = $this->createMock(\Imap\ImapEmail::class);
@@ -205,9 +247,9 @@ class ThreadEmailMoverTest extends TestCase {
             ->willReturn([$mockEmail]);
 
         $this->mockConnection->expects($this->once())
-            ->method('getRawEmail')
+            ->method('getRawHeader')
             ->with($mockEmail->uid)
-            ->willReturn('Raw email content');
+            ->willReturn('Raw header content');
 
         $this->mockFolderManager->expects($this->once())
             ->method('moveEmail')
@@ -231,7 +273,7 @@ class ThreadEmailMoverTest extends TestCase {
         ];
         $history = [
             ['operation' => 'mailMove', 'params' => ['msglist: 3', 'mailbox: INBOX.Test - Thread'], 'outcome' => 'succeeded'],
-            ['operation' => 'fetchbody', 'params' => ['msg_number: 1'], 'outcome' => 'failed', 'error' => 'UID does not exist'],
+            ['operation' => 'fetchheader', 'params' => ['msg_number: 1'], 'outcome' => 'failed', 'error' => 'UID does not exist'],
         ];
         $currentState = [
             'connection_alive' => true,
@@ -269,13 +311,13 @@ class ThreadEmailMoverTest extends TestCase {
             ->willReturn([$previousEmail, $missingEmail, $existingEmail]);
 
         $this->mockConnection->expects($this->exactly(2))
-            ->method('getRawEmail')
+            ->method('getRawHeader')
             ->willReturnCallback(function(int $uid) {
                 if ($uid === 1) {
-                    throw new Exception('IMAP error during fetchbody [msg_number: 1, section: , options: 1]: UID does not exist');
+                    throw new Exception('IMAP error during fetchheader [msg_number: 1, options: 1]: UID does not exist');
                 }
 
-                return 'Raw email content';
+                return 'Raw header content';
             });
 
         $movedUids = [];
@@ -290,21 +332,21 @@ class ThreadEmailMoverTest extends TestCase {
             ->method('notifyAdminOfError')
             ->with(
                 'email-fetch-missing-uid',
-                $this->stringContains('Missing UID while fetching raw email in INBOX'),
+                $this->stringContains('Missing UID while fetching email header in INBOX'),
                 $this->callback(function(array $errorDetails) use ($listing, $history, $currentState, &$movedUids): bool {
                     $this->assertEquals('INBOX', $errorDetails['mailbox']);
                     $this->assertEquals(1, $errorDetails['email_uid']);
                     $this->assertEquals('Missing UID test subject', $errorDetails['email_subject']);
                     $this->assertEquals(1700000000, $errorDetails['email_timestamp']);
                     $this->assertStringContainsString('UID does not exist', $errorDetails['error']);
-                    $this->assertStringContainsString('Raw email fetch skipped due to missing UID', $errorDetails['log_line']);
+                    $this->assertStringContainsString('Header fetch skipped due to missing UID', $errorDetails['log_line']);
                     $this->assertIsArray($errorDetails['exception_chain']);
                     $this->assertNotEmpty($errorDetails['exception_chain']);
                     $this->assertEquals([3], $movedUids, 'Notification must include context after the earlier move and before rethrowing');
                     $this->assertEquals($listing, $errorDetails['listing']);
                     $this->assertEquals($history, $errorDetails['recent_imap_operations']);
                     $this->assertEquals($currentState, $errorDetails['imap_state_at_failure']);
-                    $loggedDetails = json_decode(substr($errorDetails['log_line'], strlen('ThreadEmailMover: Raw email fetch skipped due to missing UID. ')), true);
+                    $loggedDetails = json_decode(substr($errorDetails['log_line'], strlen('ThreadEmailMover: Header fetch skipped due to missing UID. ')), true);
                     $detailsWithoutLog = $errorDetails;
                     unset($detailsWithoutLog['log_line']);
                     $this->assertEquals($detailsWithoutLog, $loggedDetails);
@@ -325,10 +367,10 @@ class ThreadEmailMoverTest extends TestCase {
         // :: Act
         try {
             $threadEmailMover->processMailbox('INBOX', $emailToFolder);
-            $this->fail('Expected fetch failure to be rethrown for missing UID errors');
+            $this->fail('Expected header fetch failure to be rethrown for missing UID errors');
         } catch (Exception $exception) {
             // :: Assert
-            $this->assertStringContainsString('Failed to fetch raw email UID 1 from INBOX', $exception->getMessage());
+            $this->assertStringContainsString('Failed to fetch header of email UID 1 from INBOX', $exception->getMessage());
             $this->assertInstanceOf(Exception::class, $exception->getPrevious());
             $this->assertStringContainsString('UID does not exist', $exception->getPrevious()->getMessage());
             $this->assertEquals([3], $movedUids);
@@ -673,9 +715,9 @@ class ThreadEmailMoverTest extends TestCase {
                 ->willReturn(['unrelated@example.com']);
             
             $this->mockConnection->expects($this->once())
-                ->method('getRawEmail')
+                ->method('getRawHeader')
                 ->with($mockEmail->uid)
-                ->willReturn('Raw email content');
+                ->willReturn('Raw header content');
                 
             $this->mockEmailProcessor->expects($this->once())
                 ->method('getEmails')
@@ -753,9 +795,9 @@ class ThreadEmailMoverTest extends TestCase {
                 ->willReturn([$thread2Email]);
             
             $this->mockConnection->expects($this->once())
-                ->method('getRawEmail')
+                ->method('getRawHeader')
                 ->with($mockEmail->uid)
-                ->willReturn('Raw email content');
+                ->willReturn('Raw header content');
                 
             $this->mockEmailProcessor->expects($this->once())
                 ->method('getEmails')
@@ -805,8 +847,8 @@ class ThreadEmailMoverTest extends TestCase {
             ->willReturn([$mockEmail1, $mockEmail2]);
 
         $this->mockConnection->expects($this->exactly(2))
-            ->method('getRawEmail')
-            ->willReturn('Raw email content');
+            ->method('getRawHeader')
+            ->willReturn('Raw header content');
 
         // First move fails, second succeeds
         $this->mockFolderManager->expects($this->exactly(2))
@@ -852,8 +894,8 @@ class ThreadEmailMoverTest extends TestCase {
 
         // Only 5 emails will be processed before stopping
         $this->mockConnection->expects($this->exactly(5))
-            ->method('getRawEmail')
-            ->willReturn('Raw email content');
+            ->method('getRawHeader')
+            ->willReturn('Raw header content');
 
         // All move attempts will fail, but only 5 will be attempted
         $this->mockFolderManager->expects($this->exactly(5))
@@ -890,8 +932,8 @@ class ThreadEmailMoverTest extends TestCase {
             ->willReturn($mockEmails);
 
         $this->mockConnection->expects($this->exactly(8))
-            ->method('getRawEmail')
-            ->willReturn('Raw email content');
+            ->method('getRawHeader')
+            ->willReturn('Raw header content');
 
         // Fail on odd UIDs, succeed on even UIDs
         $this->mockFolderManager->expects($this->exactly(8))

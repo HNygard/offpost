@@ -178,7 +178,11 @@ class ThreadEmailMappingTest extends PHPUnit\Framework\TestCase {
             ->with('INBOX.Test')
             ->willReturn([$mockEmail]);
             
-        // Set up the connection to return raw email content
+        // Header for matching, full raw email for saving the new email
+        $this->mockConnection->expects($this->once())
+            ->method('getRawHeader')
+            ->with($mockEmail->uid)
+            ->willReturn("Subject: header\r\n\r\n");
         $this->mockConnection->expects($this->once())
             ->method('getRawEmail')
             ->with($mockEmail->uid)
@@ -261,7 +265,11 @@ class ThreadEmailMappingTest extends PHPUnit\Framework\TestCase {
             ->with('INBOX.Test')
             ->willReturn([$mockEmail]);
             
-        // Set up the connection to return raw email content
+        // Header for matching, full raw email for saving the new email
+        $this->mockConnection->expects($this->once())
+            ->method('getRawHeader')
+            ->with($mockEmail->uid)
+            ->willReturn("Subject: header\r\n\r\n");
         $this->mockConnection->expects($this->once())
             ->method('getRawEmail')
             ->with($mockEmail->uid)

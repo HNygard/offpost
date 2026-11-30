@@ -48,7 +48,7 @@ class ImapEmailMissingPropertiesTest extends TestCase {
         ];
 
         // :: Act
-        $email = ImapEmail::fromImap($connection, 123, $headersWithoutSubject, 'Test body');
+        $email = ImapEmail::fromImap($connection, 123, $headersWithoutSubject);
 
         // :: Assert
         $this->assertInstanceOf(ImapEmail::class, $email);
@@ -72,7 +72,7 @@ class ImapEmailMissingPropertiesTest extends TestCase {
         ];
 
         // :: Act
-        $email = ImapEmail::fromImap($connection, 124, $headersWithoutDate, 'Test body');
+        $email = ImapEmail::fromImap($connection, 124, $headersWithoutDate);
 
         // :: Assert
         $this->assertInstanceOf(ImapEmail::class, $email);
@@ -96,7 +96,7 @@ class ImapEmailMissingPropertiesTest extends TestCase {
         ];
 
         // :: Act
-        $email = ImapEmail::fromImap($connection, 125, $headersWithoutBoth, 'Test body');
+        $email = ImapEmail::fromImap($connection, 125, $headersWithoutBoth);
 
         // :: Assert
         $this->assertInstanceOf(ImapEmail::class, $email);
@@ -122,7 +122,7 @@ class ImapEmailMissingPropertiesTest extends TestCase {
         ];
 
         // :: Act
-        $email = ImapEmail::fromImap($connection, 126, $validHeaders, 'Test body');
+        $email = ImapEmail::fromImap($connection, 126, $validHeaders);
 
         // :: Assert
         $this->assertInstanceOf(ImapEmail::class, $email);
@@ -147,7 +147,7 @@ class ImapEmailMissingPropertiesTest extends TestCase {
         ];
 
         // :: Act
-        $email = ImapEmail::fromImap($connection, 127, $headersWithEmptySubject, 'Test body');
+        $email = ImapEmail::fromImap($connection, 127, $headersWithEmptySubject);
 
         // :: Assert
         $this->assertInstanceOf(ImapEmail::class, $email);
@@ -171,7 +171,7 @@ class ImapEmailMissingPropertiesTest extends TestCase {
         ];
 
         // :: Act
-        $email = ImapEmail::fromImap($connection, 128, $headersWithInvalidDate, 'Test body');
+        $email = ImapEmail::fromImap($connection, 128, $headersWithInvalidDate);
 
         // :: Assert
         $this->assertInstanceOf(ImapEmail::class, $email);

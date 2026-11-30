@@ -58,14 +58,15 @@ class ThreadEmailDatabaseSaver {
                     throw new Exception('Failed to process email: Invalid email headers');
                 }
 
-                // Get raw email content
-                $rawEmail = $this->connection->getRawEmail($email->uid);
-                if (!$rawEmail) {
+                // Header only for matching. Every thread folder is processed again and again, so
+                // the full message is downloaded only for an email that is about to be saved.
+                $rawHeader = $this->connection->getRawHeader($email->uid);
+                if (!$rawHeader) {
                     throw new Exception('Connection lost');
                 }
 
                 # Figure out which thread this email is part of
-                $all_emails = $email->getEmailAddresses($rawEmail);
+                $all_emails = $email->getEmailAddresses($rawHeader);
 
                 $email_identifier = date('Y-m-d__His', $email->timestamp) . '__' . md5($email->subject);
                 
@@ -161,6 +162,11 @@ class ThreadEmailDatabaseSaver {
                     }
                     else {
                         $this->connection->logDebug("Saving to database ...... thread_id[$thread->id][$thread->my_email]: $filename");
+
+                        $rawEmail = $this->connection->getRawEmail($email->uid);
+                        if (!$rawEmail) {
+                            throw new Exception('Connection lost');
+                        }
                         
                         // Create new email record in database
                         $emailId = $this->saveEmailToDatabase($thread->id, $email, $direction, $filename, $rawEmail, $email->mailHeaders);

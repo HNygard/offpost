@@ -15,6 +15,8 @@ class ImapConnection {
     private $connection = null;
     private bool $debug;
     private ImapWrapper $wrapper;
+    /** Bytes of message data (headers, bodies, parts) downloaded on this connection */
+    private int $fetchedBytes = 0;
 
     /**
      * @param string $server IMAP server address with protocol and port e.g. {imap.one.com:993/imap/ssl}
@@ -277,6 +279,7 @@ class ImapConnection {
         }
 
         $result = $this->wrapper->body($this->connection, $uid, $options);
+        $this->fetchedBytes += strlen((string) $result);
         
         return $result;
     }
@@ -314,6 +317,7 @@ class ImapConnection {
         }
 
         $result = $this->wrapper->fetchbody($this->connection, $uid, $section, $options);
+        $this->fetchedBytes += strlen($result);
         
         return $result;
     }
@@ -341,6 +345,34 @@ class ImapConnection {
     }
 
     /**
+     * Get the raw header block of a message, without downloading body or attachments.
+     *
+     * Enough to read addresses (To, From, Cc, X-Forwarded-For, ...) for matching an email
+     * to a thread. Use getRawEmail() only when the full message is needed.
+     *
+     * @param int $uid Message UID
+     * @return string Raw header block, ending with an empty line
+     * @throws \Exception if operation fails
+     */
+    public function getRawHeader(int $uid): string {
+        if (!$this->connection) {
+            throw new \Exception('No active IMAP connection');
+        }
+
+        $header = (string) $this->wrapper->fetchheader($this->connection, $uid, FT_UID);
+        $this->fetchedBytes += strlen($header);
+
+        return $header;
+    }
+
+    /**
+     * Bytes of message data downloaded on this connection so far
+     */
+    public function getFetchedBytes(): int {
+        return $this->fetchedBytes;
+    }
+
+    /**
      * Get decoded raw email content with proper encoding handling
      * 
      * @param int $uid Message UID
@@ -353,6 +385,7 @@ class ImapConnection {
         }
 
         $content = $this->wrapper->fetchbody($this->connection, $uid, "", FT_UID);
+        $this->fetchedBytes += strlen($content);
         $structure = $this->getFetchstructure($uid, FT_UID);
         
         // Check encoding of the main message

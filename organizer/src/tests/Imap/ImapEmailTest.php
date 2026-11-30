@@ -198,4 +198,64 @@ class ImapEmailTest extends TestCase {
         $this->assertEquals('Re: Innsyn valggjennomføring, Nord-Odal kommune', $subject, 
                            'Should handle UTF-8 encoded subject header correctly');
     }
+
+    private function forwardedEmailHeaderBlock(): string {
+        return "Return-Path: <sender@example.com>\r\n" .
+            "From: Sender <sender@example.com>\r\n" .
+            "To: thread-a@offpost.no\r\n" .
+            "Subject: Forwarded request\r\n" .
+            "Date: Mon, 15 Jan 2026 10:00:00 +0100\r\n" .
+            "X-Forwarded-For: forwarded-a@offpost.no\r\n" .
+            "MIME-Version: 1.0\r\n" .
+            "Content-Type: multipart/mixed; boundary=\"b1\"\r\n" .
+            "\r\n";
+    }
+
+    private function forwardedEmail(): ImapEmail {
+        $email = new ImapEmail();
+        $email->mailHeaders = (object) [
+            'to' => [(object) ['mailbox' => 'thread-a', 'host' => 'offpost.no']],
+            'from' => [(object) ['mailbox' => 'sender', 'host' => 'example.com']],
+        ];
+        return $email;
+    }
+
+    public function testGetEmailAddressesReadsXForwardedForFromHeaderBlock(): void {
+        // :: Setup
+        // ThreadEmailMover and ThreadEmailDatabaseSaver pass only the header block (imap_fetchheader).
+        $email = $this->forwardedEmail();
+
+        // :: Act
+        $addresses = $email->getEmailAddresses($this->forwardedEmailHeaderBlock());
+
+        // :: Assert
+        $this->assertEquals(
+            ['thread-a@offpost.no', 'sender@example.com', 'forwarded-a@offpost.no'],
+            $addresses
+        );
+    }
+
+    public function testGetEmailAddressesSameForHeaderBlockAndFullMessage(): void {
+        // :: Setup
+        $headerBlock = $this->forwardedEmailHeaderBlock();
+        $fullMessage = $headerBlock .
+            "--b1\r\n" .
+            "Content-Type: text/plain; charset=utf-8\r\n" .
+            "\r\n" .
+            "Body text\r\n" .
+            "--b1\r\n" .
+            "Content-Type: application/pdf; name=\"doc.pdf\"\r\n" .
+            "Content-Transfer-Encoding: base64\r\n" .
+            "Content-Disposition: attachment; filename=\"doc.pdf\"\r\n" .
+            "\r\n" .
+            chunk_split(base64_encode(str_repeat('%PDF-1.4 fixed content ', 200))) .
+            "--b1--\r\n";
+
+        // :: Act
+        $fromHeader = $this->forwardedEmail()->getEmailAddresses($headerBlock);
+        $fromFullMessage = $this->forwardedEmail()->getEmailAddresses($fullMessage);
+
+        // :: Assert
+        $this->assertEquals($fromFullMessage, $fromHeader);
+    }
 }

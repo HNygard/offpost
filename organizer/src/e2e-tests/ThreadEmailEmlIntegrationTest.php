@@ -77,6 +77,13 @@ class MockImapWrapper extends Imap\ImapWrapper {
         return $this->messageBodies[$uid] ?? '';
     }
 
+    public function getRawHeader(int $uid): string {
+        // Header block up to and including the empty line, like imap_fetchheader()
+        $raw = $this->messageBodies[$uid] ?? '';
+        $end = strpos($raw, "\r\n\r\n");
+        return $end === false ? $raw : substr($raw, 0, $end + 4);
+    }
+
     public function setMessageStructure(int $msgno, object $structure): void {
         $this->messageStructures[$msgno] = $structure;
     }
@@ -260,6 +267,10 @@ class MockImapConnection extends ImapConnection {
     public function getRawEmail(int $uid): string {
         return $this->mockWrapper->getRawEmail($uid);
     }
+
+    public function getRawHeader(int $uid): string {
+        return $this->mockWrapper->getRawHeader($uid);
+    }
     
     public function setMessageStructure(int $msgno, object $structure): void {
         $this->mockWrapper->setMessageStructure($msgno, $structure);
@@ -312,15 +323,8 @@ class MockImapEmailProcessor extends ImapEmailProcessor {
             // Create mock email headers
             $headers = $this->createHeadersFromEml($emlContent);
             
-            // Extract body from the EML content
-            $body = "";
-            $bodyStart = strpos($emlContent, "\r\n\r\n");
-            if ($bodyStart !== false) {
-                $body = substr($emlContent, $bodyStart + 4);
-            }
-            
             // Create ImapEmail object
-            $email = ImapEmail::fromImap($this->imapConnection, $uid, $headers, $body);
+            $email = ImapEmail::fromImap($this->imapConnection, $uid, $headers);
             
             $emails[] = $email;
             $uid++;

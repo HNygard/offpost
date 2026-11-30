@@ -49,7 +49,8 @@ try {
     echo json_encode($results, JSON_PRETTY_PRINT);
     
     $duration = round(microtime(true) - $startTime, 3);
-    error_log(date('Y-m-d H:i:s') . " [$taskName] Task completed in {$duration}s - Processed $foldersProcessed folders");
+    error_log(date('Y-m-d H:i:s') . " [$taskName] Task completed in {$duration}s - Processed $foldersProcessed folders"
+        . " - IMAP fetched " . $emailReceiver->getFetchedBytes() . " bytes");
     
 } catch (Exception $e) {
     $duration = round(microtime(true) - $startTime, 3);

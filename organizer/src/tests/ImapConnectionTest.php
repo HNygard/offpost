@@ -180,6 +180,52 @@ class ImapConnectionTest extends TestCase
         $this->imapConnection->listFolders();
     }
 
+    public function testGetRawHeaderFetchesOnlyTheHeaderByUid(): void
+    {
+        // :: Setup
+        $resource = fopen('php://memory', 'r');
+        $this->mockWrapper->method('open')->willReturn($resource);
+        $this->imapConnection->openConnection();
+        $header = "From: sender@example.com\r\nTo: thread@offpost.no\r\n\r\n";
+        $this->mockWrapper->expects($this->once())
+            ->method('fetchheader')
+            ->with($resource, 7, FT_UID)
+            ->willReturn($header);
+        $this->mockWrapper->expects($this->never())->method('fetchbody');
+        $this->mockWrapper->expects($this->never())->method('body');
+
+        // :: Act
+        $result = $this->imapConnection->getRawHeader(7);
+
+        // :: Assert
+        $this->assertEquals($header, $result);
+        fclose($resource);
+    }
+
+    public function testFetchedBytesCountsAllMessageDownloads(): void
+    {
+        // :: Setup
+        $resource = fopen('php://memory', 'r');
+        $this->mockWrapper->method('open')->willReturn($resource);
+        $this->imapConnection->openConnection();
+        $this->mockWrapper->method('fetchheader')->willReturn(str_repeat('h', 10));
+        $this->mockWrapper->method('body')->willReturn(str_repeat('b', 100));
+        $this->mockWrapper->method('fetchbody')->willReturn(str_repeat('p', 1000));
+        $this->mockWrapper->method('fetchstructure')->willReturn((object) []);
+
+        // :: Act
+        $before = $this->imapConnection->getFetchedBytes();
+        $this->imapConnection->getRawHeader(1);
+        $this->imapConnection->getBody(1, FT_UID);
+        $this->imapConnection->getFetchbody(1, '2', FT_UID);
+        $this->imapConnection->getRawEmail(1);
+
+        // :: Assert
+        $this->assertEquals(0, $before);
+        $this->assertEquals(10 + 100 + 1000 + 1000, $this->imapConnection->getFetchedBytes());
+        fclose($resource);
+    }
+
     public function testListFoldersSuccess()
     {
         // Setup a mock connection first

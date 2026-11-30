@@ -45,6 +45,7 @@ class ThreadEmailDatabaseSaverProcessingErrorTest extends PHPUnit\Framework\Test
         );
 
         $this->mockConnection = $this->createMock(\Imap\ImapConnection::class);
+        $this->mockConnection->method('getRawHeader')->willReturn("Subject: header\r\n\r\n");
         $this->mockConnection->method('getRawEmail')->willReturn('raw email content');
         $this->mockEmailProcessor = $this->createMock(\Imap\ImapEmailProcessor::class);
         $this->mockAttachmentHandler = $this->createMock(\Imap\ImapAttachmentHandler::class);

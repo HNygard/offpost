@@ -64,15 +64,19 @@ try {
 
     // Same as the task https://offpost.no/update-imap?task=process-sent:
     $processSentStart = microtime(true);
+    $processSentBytesBefore = $connection->getFetchedBytes();
     processSentFolder($connection, $folderManager, $emailProcessor, $threads, $imapSentFolder);
     $processSentDuration = round(microtime(true) - $processSentStart, 3);
-    error_log(date('Y-m-d H:i:s') . " [$taskName] processSentFolder completed in {$processSentDuration}s");
+    $processSentBytes = $connection->getFetchedBytes() - $processSentBytesBefore;
+    error_log(date('Y-m-d H:i:s') . " [$taskName] processSentFolder completed in {$processSentDuration}s - IMAP fetched {$processSentBytes} bytes");
 
     // Same as the task https://offpost.no/update-imap?task=process-inbox:
     $processInboxStart = microtime(true);
+    $processInboxBytesBefore = $connection->getFetchedBytes();
     processInbox($connection, $folderManager, $emailProcessor, $threads);
     $processInboxDuration = round(microtime(true) - $processInboxStart, 3);
-    error_log(date('Y-m-d H:i:s') . " [$taskName] processInbox completed in {$processInboxDuration}s");
+    $processInboxBytes = $connection->getFetchedBytes() - $processInboxBytesBefore;
+    error_log(date('Y-m-d H:i:s') . " [$taskName] processInbox completed in {$processInboxDuration}s - IMAP fetched {$processInboxBytes} bytes");
 
     // Finally, expunge to remove any deleted emails
     $connection->closeConnection(CL_EXPUNGE);

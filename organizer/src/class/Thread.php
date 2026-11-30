@@ -193,9 +193,12 @@ class Thread implements JsonSerializable {
         $thread->request_follow_up_plan = $data['request_follow_up_plan'] ?? null;
         $thread->created_at = $data['created_at'];
 
-        // Load emails
+        // Load emails. Explicit columns: SELECT * would also read content (the raw email) and
+        // content_old_utf8 of every email, which are not used here.
         $emails = Database::query(
-            "SELECT * FROM thread_emails WHERE thread_id = ? ORDER BY id_old, timestamp_received",
+            "SELECT id, id_old, timestamp_received, datetime_received, ignore, email_type, status_type,
+                    status_text, description, answer, auto_classification
+             FROM thread_emails WHERE thread_id = ? ORDER BY id_old, timestamp_received",
             [$data['id']] // Use the UUID from the threads table
         );
 
@@ -213,9 +216,10 @@ class Thread implements JsonSerializable {
             $email->description = $emailData['description'];
             $email->answer = $emailData['answer'];
             $email->auto_classification = $emailData['auto_classification'];
-            // Load attachments from thread_email_attachments table
+            // Load attachments from thread_email_attachments table, without content (the file)
             $attachments = Database::query(
-                "SELECT * FROM thread_email_attachments WHERE email_id = ?",
+                "SELECT id, name, filename, filetype, location, status_type, status_text
+                 FROM thread_email_attachments WHERE email_id = ?",
                 [$emailData['id']]
             );
             $email->attachments = array_map(function($att) {

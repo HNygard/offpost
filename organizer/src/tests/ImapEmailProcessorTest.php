@@ -144,10 +144,6 @@ class ImapEmailProcessorTest extends TestCase {
                 [$resource, 2, $headers2]
             ]);
 
-        // Mock body retrieval
-        $this->mockWrapper->method('body')
-            ->willReturn('Test email body');
-
         // Mock UTF-8 conversion
         $this->mockWrapper->method('utf8')
             ->willReturnCallback(function($str) { return $str; });
@@ -160,6 +156,30 @@ class ImapEmailProcessorTest extends TestCase {
         $this->assertEquals('Test Subject 1', $emails[0]->subject);
         $this->assertEquals('Test Subject 2', $emails[1]->subject);
 
+        fclose($resource);
+    }
+
+    public function testGetEmailsDoesNotDownloadMessageBodies(): void {
+        // :: Setup
+        // Listing runs on every scheduled run for every email in the folder. Downloading the
+        // body here means downloading every attachment again on every run.
+        $resource = fopen('php://memory', 'r');
+        $this->mockWrapper->method('open')->willReturn($resource);
+        $this->mockWrapper->method('search')->willReturn([1]);
+        $this->mockWrapper->method('msgno')->willReturn(1);
+        $this->mockWrapper->method('headerinfo')
+            ->willReturn($this->createTestHeaders('Test Subject 1', 'sender1@test.com'));
+        $this->mockWrapper->method('utf8')->willReturnArgument(0);
+        $this->mockWrapper->expects($this->never())->method('body');
+        $this->mockWrapper->expects($this->never())->method('fetchbody');
+
+        // :: Act
+        $emails = $this->processor->getEmails('TestFolder');
+
+        // :: Assert
+        $this->assertCount(1, $emails, json_encode($emails, JSON_PRETTY_PRINT));
+        $this->assertEquals('Test Subject 1', $emails[0]->subject);
+        $this->assertEquals(0, $this->connection->getFetchedBytes());
         fclose($resource);
     }
 
@@ -224,9 +244,6 @@ class ImapEmailProcessorTest extends TestCase {
                 [$resource, 2, $headersWithoutSenderAddress],
                 [$resource, 3, $validHeaders]
             ]);
-
-        $this->mockWrapper->method('body')
-            ->willReturn('Test email body');
 
         $this->mockWrapper->method('utf8')
             ->willReturnCallback(function($str) { return $str; });
