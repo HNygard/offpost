@@ -17,6 +17,7 @@ I pledge to follow the custom instructions.
 - When viewing git diffs, use git with "no-pager" parameter: git --no-pager diff
 - Update relevant documentation in /docs when modifying features. Don't forget to update codebase documentation with changes.
 - Keep README.md in sync with new capabilities
+- `CLAUDE.md`, `.claude/` and any CODEOWNERS paths are guarded: change them only through a pull request that Hallvard merges. They hold only rules and instructions. Never add reference docs there (how something works, file lists, test lists, version numbers); put those in `docs/` or a README next to the code.
 - Before and after any tool use, give me a confidence level (0-10) on how the tool use will help the project.
 
 ## Commands:
