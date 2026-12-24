@@ -3797,7 +3797,14 @@
         "entity_id": "974760673-bronnoysundregistrene",
         "entity_id_norske_postlister": "brreg",
         "name": "Brønnøysundregistrene",
-        "email": "",
+        "email": "firmapost@brreg.no",
+        "type": "agency",
+        "org_num": "974760673"
+    },
+    "974760673-bronnoysundregistrene-opendata": {
+        "entity_id": "974760673-bronnoysundregistrene-opendata",
+        "name": "Brønnøysundregistrene - åpne data",
+        "email": "opendata@brreg.no",
         "type": "agency",
         "org_num": "974760673"
     },
