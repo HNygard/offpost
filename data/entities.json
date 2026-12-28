@@ -4205,7 +4205,7 @@
         "entity_id": "996250318-skattedirektoratet",
         "entity_id_norske_postlister": "dir-skatt",
         "name": "Skattedirektoratet",
-        "email": "",
+        "email": "SKD.InnsynOEP@skatteetaten.no",
         "type": "directorate",
         "org_num": "996250318"
     },
@@ -5591,7 +5591,7 @@
         "entity_id": "974761076-skatteetaten",
         "entity_id_norske_postlister": "skatteetaten",
         "name": "Skatteetaten",
-        "email": "",
+        "email": "SKD.InnsynOEP@skatteetaten.no",
         "type": "agency",
         "org_num": "974761076"
     },

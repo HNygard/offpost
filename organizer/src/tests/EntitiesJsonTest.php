@@ -146,6 +146,28 @@ class EntitiesJsonTest extends PHPUnit\Framework\TestCase {
         $this->assertContains($id, $byOrgNum, 'Search by org number; found: ' . json_encode($byOrgNum));
     }
 
+    public function testTaxAuthorityRecipients(): void {
+        // :: Setup
+        $recipients = [
+            '974761076-skatteetaten' => ['Skatteetaten', '974761076'],
+            '996250318-skattedirektoratet' => ['Skattedirektoratet', '996250318'],
+        ];
+
+        foreach ($recipients as $id => [$name, $orgNum]) {
+            // :: Act
+            $entity = Entity::getById($id);
+            $byName = $this->listEntitiesSearch($name);
+            $byOrgNum = $this->listEntitiesSearch($orgNum);
+
+            // :: Assert
+            // Both use Skattedirektoratet's innsynskravEpost from
+            // https://api.einnsyn.no/enhet?orgnummer=996250318
+            $this->assertSame('SKD.InnsynOEP@skatteetaten.no', $entity->email, "$name request recipient");
+            $this->assertContains($id, $byName, "Search by name for $name");
+            $this->assertContains($id, $byOrgNum, "Search by org number for $name");
+        }
+    }
+
     public function testNoDuplicateNorskePostlisterIds(): void {
         // :: Setup
         // Production entities.json is loaded in setUp()
