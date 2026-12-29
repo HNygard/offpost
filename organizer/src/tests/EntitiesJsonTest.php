@@ -129,6 +129,23 @@ class EntitiesJsonTest extends PHPUnit\Framework\TestCase {
             'list_entities search "åpne data" must find the open data entity; found: ' . json_encode($byName));
     }
 
+    public function testStatensKartverkRecipient(): void {
+        // :: Setup
+        $id = '971040238-statens-kartverk';
+
+        // :: Act
+        $entity = Entity::getById($id);
+        $byName = $this->listEntitiesSearch('kartverk');
+        $byOrgNum = $this->listEntitiesSearch('971040238');
+
+        // :: Assert
+        // innsynskravEpost for Statens kartverk in
+        // https://api.einnsyn.no/enhet?orgnummer=971040238
+        $this->assertSame('post@kartverket.no', $entity->email, 'Statens kartverk request recipient');
+        $this->assertContains($id, $byName, 'Search by name; found: ' . json_encode($byName));
+        $this->assertContains($id, $byOrgNum, 'Search by org number; found: ' . json_encode($byOrgNum));
+    }
+
     public function testNoDuplicateNorskePostlisterIds(): void {
         // :: Setup
         // Production entities.json is loaded in setUp()
