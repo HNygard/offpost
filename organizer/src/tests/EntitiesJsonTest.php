@@ -62,6 +62,25 @@ class EntitiesJsonTest extends PHPUnit\Framework\TestCase {
         return $found;
     }
 
+    public function testKommunalOgDistriktsdepartementetIsListableWithRecipientEmail(): void {
+        // :: Setup
+        // Production entities.json is loaded in setUp()
+
+        // :: Act
+        $entity = Entity::getById('972417858-kommunal-og-distriktsdepartementet');
+        $byName = $this->listEntitiesSearch('distriktsdepartementet');
+        $byOrgNum = $this->listEntitiesSearch('972417858');
+
+        // :: Assert
+        // https://www.regjeringen.no/no/dep/kdd/kontakt/id512/
+        $this->assertEquals('postmottak@kdd.dep.no', $entity->email,
+            'The ministry must have its official recipient email so requests can be sent');
+        $this->assertEquals(['972417858-kommunal-og-distriktsdepartementet'], $byName,
+            'list_entities search on name; found: ' . json_encode($byName));
+        $this->assertEquals(['972417858-kommunal-og-distriktsdepartementet'], $byOrgNum,
+            'list_entities search on org number 972417858; found: ' . json_encode($byOrgNum));
+    }
+
     public function testBronnoysundregistreneIsListable(): void {
         // :: Setup
         // Production entities.json is loaded in setUp()
