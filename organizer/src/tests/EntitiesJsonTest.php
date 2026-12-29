@@ -160,14 +160,31 @@ class EntitiesJsonTest extends PHPUnit\Framework\TestCase {
         }
 
         // :: Assert
-        // Registered by the body itself:
-        // https://data.brreg.no/enhetsregisteret/api/enheter/961181399
+        // innsynskravEpost for Nasjonalarkivet in
+        // https://api.einnsyn.no/enhet?orgnummer=961181399
         $this->assertEquals('post@nasjonalarkivet.no', $entity->email,
             'Nasjonalarkivet must have its official recipient email so requests can be sent');
         foreach ($found as $search => $ids) {
             $this->assertContains('961181399-arkivverket', $ids,
                 "list_entities search \"$search\" must find Nasjonalarkivet; found: " . json_encode($found, JSON_PRETTY_PRINT));
         }
+    }
+
+    public function testStatensKartverkRecipient(): void {
+        // :: Setup
+        $id = '971040238-statens-kartverk';
+
+        // :: Act
+        $entity = Entity::getById($id);
+        $byName = $this->listEntitiesSearch('kartverk');
+        $byOrgNum = $this->listEntitiesSearch('971040238');
+
+        // :: Assert
+        // innsynskravEpost for Statens kartverk in
+        // https://api.einnsyn.no/enhet?orgnummer=971040238
+        $this->assertSame('post@kartverket.no', $entity->email, 'Statens kartverk request recipient');
+        $this->assertContains($id, $byName, 'Search by name; found: ' . json_encode($byName));
+        $this->assertContains($id, $byOrgNum, 'Search by org number; found: ' . json_encode($byOrgNum));
     }
 
     public function testNoDuplicateNorskePostlisterIds(): void {
