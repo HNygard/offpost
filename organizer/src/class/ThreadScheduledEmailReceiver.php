@@ -58,6 +58,13 @@ class ThreadScheduledEmailReceiver {
     }
     
     /**
+     * Bytes of message data downloaded from IMAP by this receiver so far
+     */
+    public function getFetchedBytes(): int {
+        return $this->connection->getFetchedBytes();
+    }
+
+    /**
      * Start output buffering to capture debug output
      * This method can be overridden in tests to avoid actual output buffering
      */

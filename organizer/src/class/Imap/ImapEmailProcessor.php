@@ -140,9 +140,8 @@ class ImapEmailProcessor {
             throw new Exception('Failed to get email headers');
         }
 
-        // Get email body
-        $body = $this->connection->getBody($uid, FT_UID);
-
-        return ImapEmail::fromImap($this->connection, $uid, $headers, $body);
+        // Headers only. Listing runs for every email in the folder on every scheduled run, so
+        // downloading bodies here would download every attachment again each time.
+        return ImapEmail::fromImap($this->connection, $uid, $headers);
     }
 }

@@ -17,7 +17,7 @@ class ImapWrapper {
     private function recordOperation(string $operation, ?array $params, array $details = []): void {
         // Never retain decoded text, credentials, or arbitrary search expressions.
         if (!in_array($operation, ['open', 'close', 'search', 'msgno', 'headerinfo', 'body',
-            'fetchbody', 'fetchstructure', 'mailMove', 'createMailbox', 'subscribe', 'renameMailbox'])) {
+            'fetchheader', 'fetchbody', 'fetchstructure', 'mailMove', 'createMailbox', 'subscribe', 'renameMailbox'])) {
             return;
         }
         $safeParams = array_values(array_filter($params ?? [], static function(string $param): bool {
@@ -365,6 +365,17 @@ class ImapWrapper {
                 return \imap_fetchstructure($imap_stream, $msg_number, $options);
             },
             'fetchstructure',
+            ["msg_number: $msg_number", "options: $options"]
+        );
+    }
+
+    public function fetchheader(mixed $imap_stream, int $msg_number, int $options = 0): string|false {
+        $this->logDebug('fetchheader', ["msg_number: $msg_number", "options: $options"]);
+        return $this->executeWithRetry(
+            function() use ($imap_stream, $msg_number, $options) {
+                return \imap_fetchheader($imap_stream, $msg_number, $options);
+            },
+            'fetchheader',
             ["msg_number: $msg_number", "options: $options"]
         );
     }

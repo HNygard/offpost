@@ -14,7 +14,7 @@ production code paths unchanged:
 | Field | Production code | Used for |
 |---|---|---|
 | `subject` | `ImapEmail::getEmailSubject()` | `file.php` view; same decoding as `getEmailSubjectFromImapHeaders()`, which feeds lists, NP API, export and the classification rules |
-| `x_forwarded_for` | `ImapEmail::getEmailAddresses($rawEmail)` (parser part only) | Matching BCC'ed email to its thread |
+| `x_forwarded_for` | `ImapEmail::getEmailAddresses($rawHeader)` (parser part only) | Matching BCC'ed email to its thread. IMAP routing (`ThreadEmailMover`, `ThreadEmailDatabaseSaver`) passes only the header block (`ImapConnection::getRawHeader()`), not the full message; `tests/Imap/ImapEmailHeaderOnlyAddressesTest.php` checks that both give the same addresses for every fixture |
 | `plain_text`, `html` | `ThreadEmailExtractorEmailBody::extractContentFromEmail()` | Email body extraction for AI summary and classification |
 | `parse_error` | the above | `"Class: message"` when extraction failed; `"UNCAUGHT Class: message"` when the exception escaped extraction |
 

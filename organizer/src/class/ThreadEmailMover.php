@@ -60,16 +60,19 @@ class ThreadEmailMover {
         $errorCount = 0;
         $i = 0;
         foreach ($emails as $email) {
+            // Header only: addresses (incl. X-Forwarded-For) are all in the header. Unmatched and
+            // DMARC emails stay in INBOX and are listed again on every run, so downloading the
+            // full message here would download their attachments again every run.
             try {
-                $rawEmail = $this->connection->getRawEmail($email->uid);
+                $rawHeader = $this->connection->getRawHeader($email->uid);
             }
             catch (Exception $e) {
                 if ($this->isMissingUidError($e)) {
                     $this->notifyMissingUidFetchError($mailbox, $email, $e);
                 }
-                throw new Exception("Failed to fetch raw email UID {$email->uid} from {$mailbox}: " . $e->getMessage(), $e->getCode(), $e);
+                throw new Exception("Failed to fetch header of email UID {$email->uid} from {$mailbox}: " . $e->getMessage(), $e->getCode(), $e);
             }
-            $addresses = $email->getEmailAddresses($rawEmail);
+            $addresses = $email->getEmailAddresses($rawHeader);
             $targetFolder = 'INBOX';
             
             // First check if the email is manually mapped to a thread (if database operations are enabled)
@@ -209,7 +212,7 @@ class ThreadEmailMover {
             'imap_state_at_failure' => $this->connection->getMailboxState($mailbox, $email->uid),
         ];
 
-        $logMessage = "ThreadEmailMover: Raw email fetch skipped due to missing UID. " . json_encode($errorDetails, JSON_INVALID_UTF8_SUBSTITUTE);
+        $logMessage = "ThreadEmailMover: Header fetch skipped due to missing UID. " . json_encode($errorDetails, JSON_INVALID_UTF8_SUBSTITUTE);
         error_log($logMessage);
 
         // Lazily initialize the admin notification service if not injected
@@ -219,7 +222,7 @@ class ThreadEmailMover {
 
         $this->adminNotificationService->notifyAdminOfError(
             'email-fetch-missing-uid',
-            "Missing UID while fetching raw email in {$mailbox}; skipping message and continuing processing.",
+            "Missing UID while fetching email header in {$mailbox}; skipping message and continuing processing.",
             [
                 'log_line' => $logMessage,
                 ...$errorDetails,
