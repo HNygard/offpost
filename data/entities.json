@@ -4025,7 +4025,14 @@
         "entity_id": "991825827-digitaliseringsdirektoratet",
         "entity_id_norske_postlister": "difi",
         "name": "Digitaliseringsdirektoratet",
-        "email": "",
+        "email": "postmottak@digdir.no",
+        "type": "agency",
+        "org_num": "991825827"
+    },
+    "991825827-digitaliseringsdirektoratet-servicedesk": {
+        "entity_id": "991825827-digitaliseringsdirektoratet-servicedesk",
+        "name": "Digitaliseringsdirektoratet - servicedesk (eInnsyn API)",
+        "email": "servicedesk@digdir.no",
         "type": "agency",
         "org_num": "991825827"
     },
