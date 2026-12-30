@@ -4031,7 +4031,7 @@
     },
     "991825827-digitaliseringsdirektoratet-servicedesk": {
         "entity_id": "991825827-digitaliseringsdirektoratet-servicedesk",
-        "name": "Digitaliseringsdirektoratet - servicedesk (eInnsyn API)",
+        "name": "Digitaliseringsdirektoratet - servicedesk",
         "email": "servicedesk@digdir.no",
         "type": "agency",
         "org_num": "991825827"
