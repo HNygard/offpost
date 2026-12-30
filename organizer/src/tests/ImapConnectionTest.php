@@ -202,6 +202,38 @@ class ImapConnectionTest extends TestCase
         fclose($resource);
     }
 
+    public static function emptyHeaderResults(): array {
+        return [
+            'false' => [false],
+            'empty string' => [''],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('emptyHeaderResults')]
+    public function testGetRawHeaderThrowsWhenNoHeaderIsReturned(string|false $fetchResult): void
+    {
+        // :: Setup
+        // Every message has a header. Nothing back means the fetch failed; carrying on would
+        // silently lose X-Forwarded-For and leave a forwarded email unmatched.
+        $resource = fopen('php://memory', 'r');
+        $this->mockWrapper->method('open')->willReturn($resource);
+        $this->imapConnection->openConnection();
+        $this->mockWrapper->method('fetchheader')->willReturn($fetchResult);
+
+        // :: Act
+        $thrown = null;
+        try {
+            $this->imapConnection->getRawHeader(7);
+        } catch (\Exception $e) {
+            $thrown = $e;
+        }
+
+        // :: Assert
+        $this->assertNotNull($thrown);
+        $this->assertEquals('No header returned for UID 7', $thrown->getMessage());
+        fclose($resource);
+    }
+
     public function testFetchedBytesCountsAllMessageDownloads(): void
     {
         // :: Setup

@@ -39,11 +39,17 @@ class ThreadEmailDatabaseSaverFetchTest extends PHPUnit\Framework\TestCase {
         $this->mockAttachmentHandler = $this->createMock(\Imap\ImapAttachmentHandler::class);
         $this->mockAttachmentHandler->method('processAttachments')->willReturn([]);
 
-        $this->saver = new ThreadEmailDatabaseSaver(
+        $this->saver = new class(
             $this->mockConnection,
             $this->mockEmailProcessor,
             $this->mockAttachmentHandler
-        );
+        ) extends ThreadEmailDatabaseSaver {
+            public array $loadedThreadIds = [];
+            protected function loadThread(string $threadId): Thread {
+                $this->loadedThreadIds[] = $threadId;
+                return parent::loadThread($threadId);
+            }
+        };
     }
 
     protected function tearDown(): void {
@@ -115,6 +121,52 @@ class ThreadEmailDatabaseSaverFetchTest extends PHPUnit\Framework\TestCase {
             [$savedEmails[0]]
         );
         $this->assertEquals('raw email 2', stream_get_contents($content), 'The full raw message is what gets saved');
+    }
+
+    public function testLoadsThreadOnlyForEmailsNotYetSaved(): void {
+        // :: Setup
+        // Loading a thread reads all its emails and attachments. Already-saved emails are listed
+        // on every pass, so they must not trigger a load.
+        $existing1 = $this->makeEmail(1, 'Already saved 1', '2026-01-15 10:00:00');
+        $existing2 = $this->makeEmail(2, 'Already saved 2', '2026-01-15 10:30:00');
+        $new = $this->makeEmail(3, 'Not saved yet', '2026-01-15 11:00:00');
+        foreach ([$existing1, $existing2] as $existing) {
+            Database::execute(
+                "INSERT INTO thread_emails (id, thread_id, timestamp_received, datetime_received, content, id_old)
+                 VALUES (gen_random_uuid(), ?, '2026-01-15 10:00:00', '2026-01-15 10:00:00', 'saved before'::bytea, ?)",
+                [$this->threadId, $existing->generateEmailFilename(self::MY_EMAIL)]
+            );
+        }
+        $this->mockEmailProcessor->method('getEmails')->willReturn([$existing1, $existing2, $new]);
+        $this->mockConnection->method('getRawHeader')->willReturn("Subject: header\r\n\r\n");
+        $this->mockConnection->method('getRawEmail')->willReturn('raw email');
+
+        // :: Act
+        $savedEmails = $this->saver->saveThreadEmails(self::FOLDER);
+
+        // :: Assert
+        $this->assertCount(1, $savedEmails, json_encode($savedEmails, JSON_PRETTY_PRINT));
+        $this->assertEquals([$this->threadId], $this->saver->loadedThreadIds, 'Thread loaded once, for the new email only');
+    }
+
+    public function testNothingToSaveLoadsNoThread(): void {
+        // :: Setup
+        $existing = $this->makeEmail(1, 'Already saved', '2026-01-15 10:00:00');
+        Database::execute(
+            "INSERT INTO thread_emails (id, thread_id, timestamp_received, datetime_received, content, id_old)
+             VALUES (gen_random_uuid(), ?, '2026-01-15 10:00:00', '2026-01-15 10:00:00', 'saved before'::bytea, ?)",
+            [$this->threadId, $existing->generateEmailFilename(self::MY_EMAIL)]
+        );
+        $this->mockEmailProcessor->method('getEmails')->willReturn([$existing]);
+        $this->mockConnection->method('getRawHeader')->willReturn("Subject: header\r\n\r\n");
+        $this->mockConnection->expects($this->never())->method('getRawEmail');
+
+        // :: Act
+        $savedEmails = $this->saver->saveThreadEmails(self::FOLDER);
+
+        // :: Assert
+        $this->assertEquals([], $savedEmails);
+        $this->assertEquals([], $this->saver->loadedThreadIds);
     }
 
     public function testThrowsWhenHeaderFetchReturnsNothing(): void {

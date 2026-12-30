@@ -56,6 +56,11 @@ class ImapEmailHeaderOnlyAddressesTest extends TestCase {
     }
 
     public function testCorpusIsNotEmpty(): void {
-        $this->assertGreaterThan(50, count(self::fixtureEmls()), 'The fixture corpus should be found');
+        // :: Act
+        $fixtures = self::fixtureEmls();
+
+        // :: Assert
+        $this->assertGreaterThan(50, count($fixtures),
+            'The fixture corpus should be found: ' . json_encode(array_keys($fixtures), JSON_PRETTY_PRINT));
     }
 }

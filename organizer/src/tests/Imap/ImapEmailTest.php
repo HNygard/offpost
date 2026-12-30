@@ -258,4 +258,28 @@ class ImapEmailTest extends TestCase {
         // :: Assert
         $this->assertEquals($fromFullMessage, $fromHeader);
     }
+
+    public function testGetEmailAddressesReadsXForwardedForFromHeaderOfSinglePartBase64Email(): void {
+        // :: Setup
+        // Routing used to pass ImapConnection::getRawEmail(), which base64-decodes the whole
+        // message (headers too) when the top-level part is base64. The headers were destroyed and
+        // X-Forwarded-For lost, so the email stayed unmatched. The header block keeps them intact.
+        $headerBlock = "From: Sender <sender@example.com>\r\n" .
+            "To: thread-a@offpost.no\r\n" .
+            "Subject: Single part base64\r\n" .
+            "X-Forwarded-For: forwarded-a@offpost.no\r\n" .
+            "MIME-Version: 1.0\r\n" .
+            "Content-Type: text/plain; charset=utf-8\r\n" .
+            "Content-Transfer-Encoding: base64\r\n" .
+            "\r\n";
+
+        // :: Act
+        $addresses = $this->forwardedEmail()->getEmailAddresses($headerBlock);
+
+        // :: Assert
+        $this->assertEquals(
+            ['thread-a@offpost.no', 'sender@example.com', 'forwarded-a@offpost.no'],
+            $addresses
+        );
+    }
 }

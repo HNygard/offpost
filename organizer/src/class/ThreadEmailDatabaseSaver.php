@@ -149,19 +149,23 @@ class ThreadEmailDatabaseSaver {
                         . "INSERT INTO thread_email_mapping (email_identifier, thread_id, description) VALUES ('$email_identifier', '$thread_id', '');"
                     );
                 }
-                $thread = Thread::loadFromDatabase($threads[0]['id']);
-                $last_thread_id = $thread->id;
+                // id and my_email are all the existence check needs. The full thread (all its emails
+                // and attachments) is loaded only for an email that is about to be saved.
+                $threadId = $threads[0]['id'];
+                $myEmail = $threads[0]['my_email'];
+                $last_thread_id = $threadId;
 
                 try {
-                    $direction = $email->getEmailDirection($thread->my_email);
-                    $filename = $email->generateEmailFilename($thread->my_email);
+                    $direction = $email->getEmailDirection($myEmail);
+                    $filename = $email->generateEmailFilename($myEmail);
                     
                     // Check if email already exists in database
-                    if ($this->emailExistsInDatabase($thread->id, $filename)) {
-                        $this->connection->logDebug("Already existing email .. thread_id[$thread->id][$thread->my_email]: $filename");
+                    if ($this->emailExistsInDatabase($threadId, $filename)) {
+                        $this->connection->logDebug("Already existing email .. thread_id[$threadId][$myEmail]: $filename");
                     }
                     else {
-                        $this->connection->logDebug("Saving to database ...... thread_id[$thread->id][$thread->my_email]: $filename");
+                        $this->connection->logDebug("Saving to database ...... thread_id[$threadId][$myEmail]: $filename");
+                        $thread = $this->loadThread($threadId);
 
                         $rawEmail = $this->connection->getRawEmail($email->uid);
                         if (!$rawEmail) {
@@ -243,6 +247,13 @@ class ThreadEmailDatabaseSaver {
             }
             throw new Exception('Rolling back DB transaction', 0, $e);
         }
+    }
+
+    /**
+     * Load a thread with its emails and attachments (metadata only)
+     */
+    protected function loadThread(string $threadId): Thread {
+        return Thread::loadFromDatabase($threadId);
     }
 
     /**

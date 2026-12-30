@@ -359,7 +359,12 @@ class ImapConnection {
             throw new \Exception('No active IMAP connection');
         }
 
-        $header = (string) $this->wrapper->fetchheader($this->connection, $uid, FT_UID);
+        $header = $this->wrapper->fetchheader($this->connection, $uid, FT_UID);
+        // Every message has a header. Nothing back is a failed fetch, not an empty message:
+        // carrying on would silently lose X-Forwarded-For and leave the email unmatched.
+        if ($header === false || $header === '') {
+            throw new \Exception("No header returned for UID $uid");
+        }
         $this->fetchedBytes += strlen($header);
 
         return $header;
