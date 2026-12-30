@@ -7,6 +7,7 @@ require_once __DIR__ . '/../class/Database.php';
 
 class ThreadStatusRepositoryTest extends PHPUnit\Framework\TestCase {
     private $testThreadId;
+    private int $testThreadCount = 0;
     private $testEntityId = 'test-entity-status-repo';
     private $testFolderName = 'INBOX.test-status-repo-folder';
     
@@ -62,7 +63,7 @@ class ThreadStatusRepositoryTest extends PHPUnit\Framework\TestCase {
                 $this->testEntityId,
                 'Test Thread Status Repository',
                 'Test User',
-                'test-thread-status-repo-'.mt_rand(0, 10000).'@example.com',
+                'test-thread-status-repo-'.(++$this->testThreadCount).'@example.com',
                 'f',
                 'STAGING',
                 'f'
