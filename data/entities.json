@@ -3738,8 +3738,8 @@
     "961181399-arkivverket": {
         "entity_id": "961181399-arkivverket",
         "entity_id_norske_postlister": "arkivverket",
-        "name": "Arkivverket",
-        "email": "",
+        "name": "Nasjonalarkivet (tidligere Arkivverket og Riksarkivet)",
+        "email": "post@nasjonalarkivet.no",
         "type": "agency",
         "org_num": "961181399"
     },
@@ -4129,7 +4129,7 @@
         "entity_id": "981544315-landbruksdirektoratet",
         "entity_id_norske_postlister": "dir-landbruk",
         "name": "Landbruksdirektoratet",
-        "email": "",
+        "email": "postmottak@landbruksdirektoratet.no",
         "type": "directorate",
         "org_num": "981544315"
     },

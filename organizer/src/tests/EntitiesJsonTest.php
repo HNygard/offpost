@@ -129,6 +129,47 @@ class EntitiesJsonTest extends PHPUnit\Framework\TestCase {
             'list_entities search "åpne data" must find the open data entity; found: ' . json_encode($byName));
     }
 
+    public function testLandbruksdirektoratetIsListableWithRecipientEmail(): void {
+        // :: Setup
+        // Production entities.json is loaded in setUp()
+
+        // :: Act
+        $entity = Entity::getById('981544315-landbruksdirektoratet');
+        $byName = $this->listEntitiesSearch('landbruksdirektoratet');
+        $byOrgNum = $this->listEntitiesSearch('981544315');
+
+        // :: Assert
+        // https://www.landbruksdirektoratet.no/nb/om-direktoratet/kontakt-oss
+        $this->assertEquals('postmottak@landbruksdirektoratet.no', $entity->email,
+            'Landbruksdirektoratet must have its official recipient email so requests can be sent');
+        $this->assertEquals(['981544315-landbruksdirektoratet'], $byName,
+            'Only the current entity may be listed, not the defunct Alta one; found: ' . json_encode($byName));
+        $this->assertEquals(['981544315-landbruksdirektoratet'], $byOrgNum,
+            'list_entities search on org number 981544315; found: ' . json_encode($byOrgNum));
+    }
+
+    public function testNasjonalarkivetIsListableByNewAndOldNames(): void {
+        // :: Setup
+        // Production entities.json is loaded in setUp()
+
+        // :: Act
+        $entity = Entity::getById('961181399-arkivverket');
+        $found = [];
+        foreach (['Nasjonalarkivet', 'Arkivverket', 'Riksarkivet', '961181399'] as $search) {
+            $found[$search] = $this->listEntitiesSearch($search);
+        }
+
+        // :: Assert
+        // innsynskravEpost for Nasjonalarkivet in
+        // https://api.einnsyn.no/enhet?orgnummer=961181399
+        $this->assertEquals('post@nasjonalarkivet.no', $entity->email,
+            'Nasjonalarkivet must have its official recipient email so requests can be sent');
+        foreach ($found as $search => $ids) {
+            $this->assertContains('961181399-arkivverket', $ids,
+                "list_entities search \"$search\" must find Nasjonalarkivet; found: " . json_encode($found, JSON_PRETTY_PRINT));
+        }
+    }
+
     public function testStatensKartverkRecipient(): void {
         // :: Setup
         $id = '971040238-statens-kartverk';
