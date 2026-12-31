@@ -36,6 +36,7 @@ class ThreadEmailResponseClassifierTest extends TestCase {
             ['Automatic reply: Innsynshenvendelse - sak 2021/23530 - Gnr/bnr 59/1692'],
             ['Automatisk svar: Innsynshenvendelse - sak 2024/34453 - Nesodden kommune'],
             ['Automatisk svar'],
+            ["Fraværsmelding: Innsyn"],
             ['Autosvar - Vennesla kommune'],
             ['Bekreftelse på mottatt e-post'],
             ['Bekreftelse på mottak av e-post'],

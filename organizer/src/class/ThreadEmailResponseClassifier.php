@@ -28,7 +28,7 @@ class ThreadEmailResponseClassifier {
 
     // Matched against the start of the subject, after stripping "SV:", "RE:" etc.
     private const AUTO_REPLY_SUBJECT_PATTERN = '/^(automatic reply|auto(matisk)?[ -]?(svar|reply|kvittering)|autosvar|' .
-        'out of office|fraværende|fravær\b|ikke til stede|' .
+        'out of office|fraværende|fravær(smelding)?\b|ikke til stede|' .
         'bekreftelse på (mottatt|mottak)|kvittering (for|på) mottak|mottakskvittering|mottatt e-?post|' .
         'takk for (din |deres )?(e-?post|henvendelse|melding))/u';
 
