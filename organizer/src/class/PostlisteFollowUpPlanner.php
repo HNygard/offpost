@@ -2,6 +2,7 @@
 // organizer/src/class/PostlisteFollowUpPlanner.php
 require_once __DIR__ . '/ThreadEmail.php';
 require_once __DIR__ . '/Enums/ThreadEmailStatusType.php';
+require_once __DIR__ . '/NorwegianWorkingDays.php';
 
 use App\Enums\ThreadEmailStatusType;
 
@@ -36,6 +37,7 @@ class PostlisteFollowUpDecision {
  *    norske-postlister's own reply through the NP API when there is a later
  *    one: a reply the NP side reclassified as unreadable does not count as an
  *    answer, and the nagging restarts from their reply.
+ *  - Days are working days (NorwegianWorkingDays).
  *  - Reminder 1 on day 10, reminder 2 on day 20 (which adds the § 32 refusal
  *    wording). Nothing after that; a klage is a human decision.
  *  - A REQUEST_REJECTED IN email stops everything.
@@ -129,7 +131,7 @@ class PostlisteFollowUpPlanner {
 
         $nextReminder = $remindersSinceAnchor + 1;
         $dueDays = $nextReminder === 1 ? self::REMINDER_1_DAYS : self::REMINDER_2_DAYS;
-        if ($now < $anchor + $dueDays * 86400) {
+        if ($now < NorwegianWorkingDays::add($anchor, $dueDays)) {
             $decision->reason = PostlisteFollowUpDecision::REASON_NOT_DUE;
             return $decision;
         }

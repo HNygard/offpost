@@ -23,7 +23,7 @@ class Thread implements JsonSerializable {
     const REQUEST_FOLLOW_UP_PLAN_SPEEDY = 'speedy';
     const REQUEST_FOLLOW_UP_PLAN_SLOW = 'slow';
     // Postjournal requests from norske-postlister.no: automatic reminders on
-    // day 10 and day 20, sent without human release. See
+    // working day 10 and 20, sent without human release. See
     // ThreadScheduledFollowUpSender and docs/np-api.md.
     const REQUEST_FOLLOW_UP_PLAN_POSTLISTE = 'postliste';
     const REQUEST_FOLLOW_UP_PLANS = [

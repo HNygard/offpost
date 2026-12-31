@@ -8,13 +8,13 @@ require_once __DIR__ . '/../class/PostlisteFollowUpPlanner.php';
 
 /**
  * Decision rules of the `postliste` follow-up plan, with a fixed clock.
- * Day 0 = the request; "day N" below means N days after it.
+ * Day 0 = the request; "day N" below means N working days after it.
  */
 class PostlisteFollowUpPlannerTest extends TestCase {
     const REQUEST_SENT = 1756713600; // 2025-09-01T08:00:00Z
 
     private function day(int $days, int $hours = 0): int {
-        return self::REQUEST_SENT + $days * 86400 + $hours * 3600;
+        return NorwegianWorkingDays::add(self::REQUEST_SENT, $days) + $hours * 3600;
     }
 
     private function email(string $type, int $ts, $statusType = null, bool $ignore = false): ThreadEmail {
@@ -63,6 +63,25 @@ class PostlisteFollowUpPlannerTest extends TestCase {
         $day20 = $this->decide([$this->request()], $this->day(20), [], $reminders);
 
         $this->assertNull($day19->reminder);
+        $this->assertEquals(PostlisteFollowUpDecision::REASON_NOT_DUE, $day19->reason);
+        $this->assertEquals(2, $day20->reminder);
+    }
+
+    public function testChristmasAndNewYearAreNotCounted(): void {
+        // :: Setup - sent Monday 14 December. Working days 9 and 10 are 28 and
+        // 29 December, working days 19 and 20 are 12 and 13 January.
+        $emails = [$this->email('OUT', strtotime('2026-12-14T10:00:00+01:00'), ThreadEmailStatusType::OUR_REQUEST)];
+        $reminders = [strtotime('2026-12-29T10:00:00+01:00')];
+
+        // :: Act
+        $day9 = $this->decide($emails, strtotime('2026-12-28T10:00:00+01:00'));
+        $day10 = $this->decide($emails, strtotime('2026-12-29T10:00:00+01:00'));
+        $day19 = $this->decide($emails, strtotime('2027-01-12T10:00:00+01:00'), [], $reminders);
+        $day20 = $this->decide($emails, strtotime('2027-01-13T10:00:00+01:00'), [], $reminders);
+
+        // :: Assert
+        $this->assertEquals(PostlisteFollowUpDecision::REASON_NOT_DUE, $day9->reason);
+        $this->assertEquals(1, $day10->reminder);
         $this->assertEquals(PostlisteFollowUpDecision::REASON_NOT_DUE, $day19->reason);
         $this->assertEquals(2, $day20->reminder);
     }

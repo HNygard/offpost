@@ -1,6 +1,7 @@
 <?php
 // organizer/src/tests/ThreadScheduledFollowUpSenderPostlisteTest.php
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/../class/ThreadScheduledFollowUpSender.php';
@@ -10,7 +11,8 @@ require_once __DIR__ . '/../class/ImapFolderStatus.php';
 /**
  * The `postliste` follow-up plan end to end against the database: candidate
  * selection, both reminders, the in-flight and stop conditions, and the
- * norske-postlister reply path. Rolled back after each test.
+ * norske-postlister reply path. "Day N" is N working days after the request.
+ * Rolled back after each test.
  */
 class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
     const REQUEST_SENT = '2026-09-01T08:00:00+00:00';
@@ -91,7 +93,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         $thread = Thread::loadFromDatabase($threadId);
 
         // :: Act - day 9: not due
-        $this->sender->now = $this->at('2026-09-10T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-14T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -100,7 +102,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         $this->assertCount(1, ThreadEmailSending::getByThreadId($threadId), 'only the initial request');
 
         // :: Act - day 10: reminder 1
-        $this->sender->now = $this->at('2026-09-11T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-15T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -139,25 +141,25 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         $this->assertCount(2, ThreadEmailSending::getByThreadId($threadId));
 
         // :: Setup - reminder 1 went out on day 10
-        $this->markSent($threadId, '2026-09-11T08:05:00+00:00');
+        $this->markSent($threadId, '2026-09-15T08:05:00+00:00');
         Database::execute(
-            "UPDATE thread_history SET created_at = '2026-09-11T08:05:00+00:00' WHERE thread_id = ? AND action = ?",
+            "UPDATE thread_history SET created_at = '2026-09-15T08:05:00+00:00' WHERE thread_id = ? AND action = ?",
             [$threadId, ThreadScheduledFollowUpSender::HISTORY_ACTION_POSTLISTE_REMINDER]
         );
 
         // :: Act - day 20, but the copy of reminder 1 has not reached the thread
-        $this->sender->now = $this->at('2026-09-21T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-29T08:00:00+00:00');
         $this->assertFalse($this->sender->sendNextFollowUpEmail()['success'], 'a sent email whose copy is not synced blocks reminders');
 
         // :: Setup - the copy of reminder 1 is synced
-        $this->insertEmail($threadId, 'OUT', '2026-09-11T08:05:00+00:00', null);
+        $this->insertEmail($threadId, 'OUT', '2026-09-15T08:05:00+00:00', null);
 
         // :: Act - day 19: not due
-        $this->sender->now = $this->at('2026-09-20T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-28T08:00:00+00:00');
         $this->assertFalse($this->sender->sendNextFollowUpEmail()['success']);
 
         // :: Act - day 20: reminder 2
-        $this->sender->now = $this->at('2026-09-21T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-29T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -183,7 +185,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         // :: Setup
         $threadId = $this->createSyncedPostlisteThread();
         $this->insertEmail($threadId, 'IN', '2026-09-01T08:01:00+00:00', 'REQUEST_RECEIPT');
-        $this->sender->now = $this->at('2026-09-11T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-15T08:00:00+00:00');
 
         // :: Act
         $result = $this->sender->sendNextFollowUpEmail();
@@ -194,7 +196,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
 
         // :: Setup - the journal arrives
         $this->markAllSent($threadId);
-        $this->insertEmail($threadId, 'IN', '2026-09-12T08:00:00+00:00', 'INFORMATION_RELEASE');
+        $this->insertEmail($threadId, 'IN', '2026-09-16T08:00:00+00:00', 'INFORMATION_RELEASE');
         $this->sender->now = $this->at('2026-09-30T08:00:00+00:00');
 
         // :: Act
@@ -206,16 +208,16 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
     }
 
     public function testUnreadableReplyReclassifiedThroughNpApiRestartsNagging(): void {
-        // :: Setup - journal arrives day 4, norske-postlister cannot read it
+        // :: Setup - journal arrives on Saturday 5 September, norske-postlister cannot read it
         $threadId = $this->createSyncedPostlisteThread();
         $emailId = $this->insertEmail($threadId, 'IN', '2026-09-05T08:00:00+00:00', 'INFORMATION_RELEASE');
 
-        $this->sender->now = $this->at('2026-09-11T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-15T08:00:00+00:00');
         $this->assertFalse($this->sender->sendNextFollowUpEmail()['success'], 'an INFORMATION_RELEASE pauses nagging');
 
         NpApiService::classifyEmail($threadId, $emailId, 'RESPONSE_UNREADABLE', 'Skannet uten tekst');
         NpApiService::replyToThread($threadId, 'Re: Innsyn i offentlig journal', 'Vedlegget kunne ikke leses.');
-        // Deterministic reply time: day 5.
+        // Deterministic reply time: Sunday 6 September.
         Database::execute(
             "UPDATE thread_history SET created_at = '2026-09-06T08:00:00+00:00' WHERE thread_id = ? AND action = ?",
             [$threadId, NpApiService::HISTORY_ACTION_REPLY]
@@ -225,14 +227,14 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         $result = $this->sender->sendNextFollowUpEmail();
         $this->assertFalse($result['success'], 'NP reply in flight blocks reminders');
 
-        // :: Act - reply sent and synced; day 10 after the request but only day 5 after the reply
+        // :: Act - reply sent and synced; day 10 after the request but only day 7 after the reply
         $this->markSent($threadId, '2026-09-06T08:00:00+00:00');
         $this->insertEmail($threadId, 'OUT', '2026-09-06T08:00:00+00:00', null);
         $result = $this->sender->sendNextFollowUpEmail();
         $this->assertFalse($result['success'], 'count restarts from the NP reply: ' . json_encode($result));
 
         // :: Act - day 10 after the NP reply
-        $this->sender->now = $this->at('2026-09-16T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-18T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -284,7 +286,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         $threadId = $this->createSyncedPostlisteThread('2026-W34', Thread::REQUEST_FOLLOW_UP_PLAN_SPEEDY);
 
         // :: Act - day 4: not due
-        $this->sender->now = $this->at('2026-09-05T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-07T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -292,7 +294,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         $this->assertCount(1, ThreadEmailSending::getByThreadId($threadId), 'only the initial request');
 
         // :: Act - day 5: the reminder goes straight to the sending queue
-        $this->sender->now = $this->at('2026-09-06T08:00:01+00:00');
+        $this->sender->now = $this->at('2026-09-08T08:00:01+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -306,14 +308,42 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
 
         // :: Act - once sent, the thread has two OUT emails and leaves
         // EMAIL_SENT_NOTHING_RECEIVED, so no second reminder.
-        $this->markSent($threadId, '2026-09-06T08:05:00+00:00');
-        $this->insertEmail($threadId, 'OUT', '2026-09-06T08:05:00+00:00', null);
+        $this->markSent($threadId, '2026-09-08T08:05:00+00:00');
+        $this->insertEmail($threadId, 'OUT', '2026-09-08T08:05:00+00:00', null);
         $this->sender->now = $this->at('2026-10-01T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
         $this->assertFalse($result['success'], json_encode($result));
         $this->assertCount(2, ThreadEmailSending::getByThreadId($threadId));
+    }
+
+    #[DataProvider('plansOverChristmas')]
+    public function testChristmasAndNewYearAreNotCounted(string $plan, string $notDue, string $due): void {
+        // :: Setup - the request was sent Tuesday 22 December
+        $threadId = $this->createSyncedPostlisteThread('2026-W51', $plan);
+        Database::execute(
+            "UPDATE thread_emails SET timestamp_received = '2026-12-22T08:00:00+00:00' WHERE thread_id = ?",
+            [$threadId]
+        );
+
+        // :: Act
+        $this->sender->now = $this->at($notDue);
+        $early = $this->sender->sendNextFollowUpEmail();
+        $this->sender->now = $this->at($due);
+        $onTime = $this->sender->sendNextFollowUpEmail();
+
+        // :: Assert
+        $this->assertEquals('No threads ready for follow-up', $early['message']);
+        $this->assertEquals('Follow-up email scheduled for sending', $onTime['message']);
+        $this->assertEquals($threadId, $onTime['thread_id']);
+    }
+
+    public static function plansOverChristmas(): array {
+        return [
+            'speedy, 5 working days' => [Thread::REQUEST_FOLLOW_UP_PLAN_SPEEDY, '2026-12-29T08:00:00+00:00', '2026-12-30T08:00:00+00:00'],
+            'slow, 14 working days' => [Thread::REQUEST_FOLLOW_UP_PLAN_SLOW, '2027-01-12T08:00:00+00:00', '2027-01-13T08:00:00+00:00'],
+        ];
     }
 
     public function testSpeedyReminderIsNotRepeatedBeforeItsCopyIsSynced(): void {
@@ -323,12 +353,12 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
 
         // :: Setup
         $threadId = $this->createSyncedPostlisteThread('2026-W36', Thread::REQUEST_FOLLOW_UP_PLAN_SPEEDY);
-        $this->sender->now = $this->at('2026-09-06T08:00:01+00:00');
+        $this->sender->now = $this->at('2026-09-08T08:00:01+00:00');
         $first = $this->sender->sendNextFollowUpEmail();
-        $this->markSent($threadId, '2026-09-06T08:05:00+00:00');
+        $this->markSent($threadId, '2026-09-08T08:05:00+00:00');
 
         // :: Act - a week later, the copy of the reminder is still not in the thread
-        $this->sender->now = $this->at('2026-09-13T08:00:00+00:00');
+        $this->sender->now = $this->at('2026-09-15T08:00:00+00:00');
         $result = $this->sender->sendNextFollowUpEmail();
 
         // :: Assert
@@ -345,7 +375,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
         // :: Setup
         $threadId = $this->createSyncedPostlisteThread('2026-W37', Thread::REQUEST_FOLLOW_UP_PLAN_SPEEDY);
         ImapFolderStatus::createOrUpdate('INBOX.test-postliste-2026-W37', requestUpdate: true);
-        $this->sender->now = $this->at('2026-09-06T08:00:01+00:00');
+        $this->sender->now = $this->at('2026-09-08T08:00:01+00:00');
 
         // :: Act
         $result = $this->sender->sendNextFollowUpEmail();
@@ -365,7 +395,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
             "UPDATE thread_email_sendings SET created_at = ?::timestamptz WHERE thread_id = ?",
             [self::REQUEST_SENT, $threadId]
         );
-        $this->sender->now = $this->at('2026-09-06T08:00:01+00:00');
+        $this->sender->now = $this->at('2026-09-08T08:00:01+00:00');
 
         // :: Act
         $result = $this->sender->sendNextFollowUpEmail();
@@ -378,7 +408,7 @@ class ThreadScheduledFollowUpSenderPostlisteTest extends TestCase {
     public function testSlowReminderStaysStagedForAHuman(): void {
         // :: Setup
         $threadId = $this->createSyncedPostlisteThread('2026-W35', Thread::REQUEST_FOLLOW_UP_PLAN_SLOW);
-        $this->sender->now = $this->at('2026-09-15T08:00:01+00:00');
+        $this->sender->now = $this->at('2026-09-21T08:00:01+00:00');
 
         // :: Act
         $result = $this->sender->sendNextFollowUpEmail();
