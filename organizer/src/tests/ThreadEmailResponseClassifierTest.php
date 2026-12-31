@@ -8,6 +8,28 @@ require_once __DIR__ . '/../class/ThreadEmailResponseClassifier.php';
 
 class ThreadEmailResponseClassifierTest extends TestCase {
 
+    public function testAbsenceStatistics(): void {
+        // :: Setup
+        $subject = 'SV: Fraværsstatistikk for skolene';
+
+        // :: Act
+        $result = ThreadEmailResponseClassifier::classifyIncoming($subject, null, ['pdf'], []);
+
+        // :: Assert
+        $this->assertEquals(ThreadEmailStatusType::INFORMATION_RELEASE, $result);
+    }
+
+    public function testDirectRefusal(): void {
+        // :: Setup
+        $subject = 'Svar på innsyn';
+
+        // :: Act
+        $result = ThreadEmailResponseClassifier::classifyIncoming($subject, null, ['pdf'], ['Vi avslår innsyn i dokumentene.']);
+
+        // :: Assert
+        $this->assertEquals(ThreadEmailStatusType::REQUEST_REJECTED, $result);
+    }
+
     public static function autoReplySubjects(): array {
         // Subjects seen on norske-postlister.no threads.
         return [

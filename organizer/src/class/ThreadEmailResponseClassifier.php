@@ -28,7 +28,7 @@ class ThreadEmailResponseClassifier {
 
     // Matched against the start of the subject, after stripping "SV:", "RE:" etc.
     private const AUTO_REPLY_SUBJECT_PATTERN = '/^(automatic reply|auto(matisk)?[ -]?(svar|reply|kvittering)|autosvar|' .
-        'out of office|fraværende|fravær|ikke til stede|' .
+        'out of office|fraværende|fravær\b|ikke til stede|' .
         'bekreftelse på (mottatt|mottak)|kvittering (for|på) mottak|mottakskvittering|mottatt e-?post|' .
         'takk for (din |deres )?(e-?post|henvendelse|melding))/u';
 
@@ -47,7 +47,7 @@ class ThreadEmailResponseClassifier {
     // Refusal of the innsyn request itself, in an attached letter (PDF text). Kept
     // specific to innsyn: released documents often contain "avslag" on their own
     // (e.g. a released "Avslag på søknad om ..." decision), which is not a refusal.
-    private const INNSYN_REJECTION_PATTERN = '/(avslår|avslag på) (\w+ )?(krav|begjæring|anmodning|forespørsel|førespurnad|innsynskrav\w*|innsynsbegjæring\w*|innsynsforespørsel\w*)|' .
+    private const INNSYN_REJECTION_PATTERN = '/(avslår|avslag på) (\w+ )?(innsyn\b|krav|begjæring|anmodning|forespørsel|førespurnad|innsynskrav\w*|innsynsbegjæring\w*|innsynsforespørsel\w*)|' .
         'innsyn\w* (blir|er|vert|må) (derfor )?(avslått|avvist)|gis ikke innsyn|gir (deg )?ikke innsyn|kan ikke gi (deg )?innsyn|' .
         'innsyn (blir|vert) ikkje gitt|får ikke innsyn/u';
 
