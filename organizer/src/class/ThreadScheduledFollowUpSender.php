@@ -6,18 +6,19 @@ require_once __DIR__ . '/ThreadStatusRepository.php';
 require_once __DIR__ . '/ThreadHistory.php';
 require_once __DIR__ . '/PostlistePeriod.php';
 require_once __DIR__ . '/PostlisteFollowUpPlanner.php';
+require_once __DIR__ . '/NorwegianWorkingDays.php';
 require_once __DIR__ . '/NpApiService.php';
 require_once __DIR__ . '/Database.php';
 
 /**
  * Class for handling scheduled thread follow-ups.
  *
- * Two families of plans:
- *  - `speedy` / `slow`: one reminder after 5 / 14 days, only for threads with
+ * Two families of plans, both counting working days (NorwegianWorkingDays):
+ *  - `speedy` / `slow`: one reminder after 5 / 14 working days, only for threads with
  *    exactly one OUT email and nothing received. `speedy` reminders are queued
  *    READY_FOR_SENDING with no human release; `slow` ones are left in STAGING.
  *  - `postliste`: postjournal requests from norske-postlister.no. Reminders on
- *    day 10 and 20, queued READY_FOR_SENDING with no human release, working on
+ *    working day 10 and 20, queued READY_FOR_SENDING with no human release, working on
  *    threads with any number of emails. Decision rules in PostlisteFollowUpPlanner.
  *
  * One email per call, so the cron's one-per-minute ceiling holds.
@@ -128,7 +129,7 @@ class ThreadScheduledFollowUpSender {
                 throw new Exception("Unknown follow-up plan: " . $thread_status->request_follow_up_plan);
             }
 
-            if ($thread_status->email_last_activity + ($days * 86400) > ($this->now ?? time())) {
+            if (NorwegianWorkingDays::add($thread_status->email_last_activity, $days) > ($this->now ?? time())) {
                 // Skip threads that are not due for follow-up
                 continue;
             }

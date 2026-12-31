@@ -194,7 +194,7 @@ if (!isset($_POST['entity_ids']) || empty($_POST['entity_ids'])) {
                     </label>
                     <label style="display: inline-block;">
                         <input type="radio" name="request_follow_up_plan" value="<?=Thread::REQUEST_FOLLOW_UP_PLAN_POSTLISTE?>">
-                        Postjournal request, automatic reminders (day 10 and 20)
+                        Postjournal request, automatic reminders (working day 10 and 20)
                     </label>
                 </div>
             </div>

@@ -234,9 +234,15 @@ visible to this API or the attachment is unknown or has no stored content.
 
 | Plan | Reminders | Release |
 |---|---|---|
-| `speedy` | one reminder 5 days after the request, only for threads with exactly one OUT email and nothing received | queued `READY_FOR_SENDING`, no human release |
-| `slow` | same, after 14 days | staged; a human releases it |
-| `postliste` | day 10 and day 20, see below | queued `READY_FOR_SENDING`, no human release |
+| `speedy` | one reminder 5 working days after the request, only for threads with exactly one OUT email and nothing received | queued `READY_FOR_SENDING`, no human release |
+| `slow` | same, after 14 working days | staged; a human releases it |
+| `postliste` | working day 10 and 20, see below | queued `READY_FOR_SENDING`, no human release |
+
+All plans count working days (`NorwegianWorkingDays`): Monday to Friday, except Norway's public
+holidays, both the fixed ones and those that follow Easter. 24 and 31 December are not public
+holidays and count as working days. The day the request was sent is not counted, and the reminder
+is due at the same Oslo time of day as the request was sent. A request sent on 22 December 2026
+gets its `speedy` reminder on 30 December.
 
 No plan creates a follow-up while the thread has unresolved activity:
 
@@ -258,12 +264,12 @@ Day count starts at the first `OUT` email (the request). If norske-postlister la
 through `POST /api/np/thread/{id}/reply`, the count restarts from that reply (the
 `np_api_reply_queued` history entry), and the two-reminder budget starts over.
 
-| Day | Email | Subject |
+| Working day | Email | Subject |
 |---|---|---|
 | 10 | Reminder 1: refers to the request, § 29 (uten ugrunnet opphold), asks for the journal | `Purring - <title>` |
 | 20 | Reminder 2: reminder 1 plus § 32 (unanswered = refusal) and that a klage to `{klageinstans}` will be considered | `Purring 2 - <title>` |
 
-Nothing after day 20; a klage is a human decision. `{klageinstans}` comes from the entity type:
+Nothing after working day 20; a klage is a human decision. `{klageinstans}` comes from the entity type:
 `Statsforvalteren` for municipality/county types, `overordnet departement` for agency,
 directorate, health and technical, otherwise `klageinstansen`. The period in the text comes from
 the `postliste:<period>` label; threads without a parseable period get the sentence without it.
