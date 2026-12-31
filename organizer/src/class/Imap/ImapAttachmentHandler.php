@@ -231,20 +231,12 @@ class ImapAttachmentHandler {
         }
 
         // Handle RFC 2231 parameter encoding: charset''encoded%20text
-        if (str_starts_with($string, "iso-8859-1''") ||
-            str_starts_with($string, "ISO-8859-1''")) {
-            $string = str_replace(["iso-8859-1''", "ISO-8859-1''"], '', $string);
-
-            if (str_contains($string, '%20') ||
-                str_contains($string, '%E6') ||
-                str_contains($string, '%F8')) {
-
-                $replacements = $this->getIso88591Replacements();
-                foreach ($replacements as $from => $to) {
-                    $string = str_replace($from, $to, $string);
-                }
-                $string = urldecode($string);
-            }
+        if (preg_match("/^utf-8'[a-z0-9-]*'(.*)$/iD", $string, $matches)) {
+            $decoded = rawurldecode($matches[1]);
+            return mb_check_encoding($decoded, 'UTF-8') ? $decoded : $string;
+        }
+        if (preg_match("/^iso-8859-1'[a-z0-9-]*'(.*)$/iD", $string, $matches)) {
+            return mb_convert_encoding(rawurldecode($matches[1]), 'UTF-8', 'ISO-8859-1');
         }
 
         return $string;
@@ -313,35 +305,18 @@ class ImapAttachmentHandler {
      */
     private function processContinuationParameters(array $continuationParts): string {
         // Sort by part number
-        ksort($continuationParts);
+        ksort($continuationParts, SORT_NATURAL);
         
+        // Protect literal percent signs before decoding the combined byte stream.
+        if (preg_match("/^(utf-8|iso-8859-1)'[a-z0-9-]*'/i", reset($continuationParts))) {
+            foreach ($continuationParts as $key => $value) {
+                if (!str_ends_with($key, '*')) {
+                    $continuationParts[$key] = str_replace('%', '%25', $value);
+                }
+            }
+        }
         $result = implode('', $continuationParts);
         $result = $this->decodeUtf8String($result);
         return $result;
-    }
-
-    /**
-     * Get ISO-8859-1 character replacements
-     */
-    private function getIso88591Replacements(): array {
-        return [
-            '%E6' => 'æ', '%C0' => 'À', '%C1' => 'Á', '%C2' => 'Â',
-            '%C3' => 'Ã', '%C4' => 'Ä', '%C5' => 'Å', '%C6' => 'Æ',
-            '%C7' => 'Ç', '%C8' => 'È', '%C9' => 'É', '%CA' => 'Ê',
-            '%CB' => 'Ë', '%CC' => 'Ì', '%CD' => 'Í', '%CE' => 'Î',
-            '%CF' => 'Ï', '%D0' => 'Ð', '%D1' => 'Ñ', '%D2' => 'Ò',
-            '%D3' => 'Ó', '%D4' => 'Ô', '%D5' => 'Õ', '%D6' => 'Ö',
-            '%D8' => 'Ø', '%D9' => 'Ù', '%DA' => 'Ú', '%DB' => 'Û',
-            '%DC' => 'Ü', '%DD' => 'Ý', '%DE' => 'Þ', '%DF' => 'ß',
-            '%E0' => 'à', '%E1' => 'á', '%E2' => 'â', '%E3' => 'ã',
-            '%E4' => 'ä', '%E5' => 'å', '%E6' => 'æ', '%E7' => 'ç',
-            '%E8' => 'è', '%E9' => 'é', '%EA' => 'ê', '%EB' => 'ë',
-            '%EC' => 'ì', '%ED' => 'í', '%EE' => 'î', '%EF' => 'ï',
-            '%F0' => 'ð', '%F1' => 'ñ', '%F2' => 'ò', '%F3' => 'ó',
-            '%F4' => 'ô', '%F5' => 'õ', '%F6' => 'ö', '%F8' => 'ø',
-            '%F9' => 'ù', '%FA' => 'ú', '%FB' => 'û', '%FC' => 'ü',
-
-            '%A7' => '§',
-        ];
     }
 }

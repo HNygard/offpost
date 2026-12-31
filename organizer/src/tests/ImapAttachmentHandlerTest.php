@@ -456,6 +456,55 @@ class ImapAttachmentHandlerTest extends TestCase {
             "UTF-8 Base64 filename not decoded correctly. Got: $decoded");
     }
 
+    public function testLongContinuationOrder(): void {
+        // :: Setup
+        $method = new ReflectionMethod($this->handler, "processContinuationParameters");
+        $parts = [];
+        foreach (range(0, 10) as $index) {
+            $parts["filename*" . $index] = (string)$index;
+        }
+
+        // :: Act
+        $decoded = $method->invoke($this->handler, $parts);
+
+        // :: Assert
+        $this->assertEquals("012345678910", $decoded);
+    }
+
+    public function testMixedContinuationPreservesLiteralEscapes(): void {
+        // :: Setup
+        $method = new ReflectionMethod($this->handler, "processContinuationParameters");
+        $parts = ["filename*0*" => "UTF-8''Annual%20", "filename*1" => "100%20.pdf"];
+
+        // :: Act
+        $decoded = $method->invoke($this->handler, $parts);
+
+        // :: Assert
+        $this->assertEquals("Annual 100%20.pdf", $decoded);
+    }
+
+    public function testLatinOneParameterWithPlus(): void {
+        // :: Setup
+        $encoded = "iso-8859-1''Sak+%e5r.pdf";
+
+        // :: Act
+        $decoded = $this->invokeDecodeUtf8String($encoded);
+
+        // :: Assert
+        $this->assertEquals("Sak+år.pdf", $decoded);
+    }
+
+    public function testUtf8ParameterWithLanguage(): void {
+        // :: Setup
+        $encoded = "UTF-8'nb'%C3%85r+sak%201.pdf";
+
+        // :: Act
+        $decoded = $this->invokeDecodeUtf8String($encoded);
+
+        // :: Assert
+        $this->assertEquals('År+sak 1.pdf', $decoded);
+    }
+
     public function testDecodeRfc2231ParameterEncoding(): void {
         // :: Setup
         $encoded = "iso-8859-1''Dokument%20med%20%E6%F8%E5.pdf";
