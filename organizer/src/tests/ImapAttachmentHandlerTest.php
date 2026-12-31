@@ -456,6 +456,28 @@ class ImapAttachmentHandlerTest extends TestCase {
             "UTF-8 Base64 filename not decoded correctly. Got: $decoded");
     }
 
+    public function testLatinOneParameterWithPlus(): void {
+        // :: Setup
+        $encoded = "iso-8859-1''Sak+%e5r.pdf";
+
+        // :: Act
+        $decoded = $this->invokeDecodeUtf8String($encoded);
+
+        // :: Assert
+        $this->assertEquals("Sak+år.pdf", $decoded);
+    }
+
+    public function testUtf8ParameterWithLanguage(): void {
+        // :: Setup
+        $encoded = "UTF-8'nb'%C3%85r+sak%201.pdf";
+
+        // :: Act
+        $decoded = $this->invokeDecodeUtf8String($encoded);
+
+        // :: Assert
+        $this->assertEquals('År+sak 1.pdf', $decoded);
+    }
+
     public function testDecodeRfc2231ParameterEncoding(): void {
         // :: Setup
         $encoded = "iso-8859-1''Dokument%20med%20%E6%F8%E5.pdf";
