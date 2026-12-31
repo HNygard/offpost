@@ -305,8 +305,16 @@ class ImapAttachmentHandler {
      */
     private function processContinuationParameters(array $continuationParts): string {
         // Sort by part number
-        ksort($continuationParts);
+        ksort($continuationParts, SORT_NATURAL);
         
+        // Protect literal percent signs before decoding the combined byte stream.
+        if (preg_match("/^(utf-8|iso-8859-1)'[a-z0-9-]*'/i", reset($continuationParts))) {
+            foreach ($continuationParts as $key => $value) {
+                if (!str_ends_with($key, '*')) {
+                    $continuationParts[$key] = str_replace('%', '%25', $value);
+                }
+            }
+        }
         $result = implode('', $continuationParts);
         $result = $this->decodeUtf8String($result);
         return $result;
