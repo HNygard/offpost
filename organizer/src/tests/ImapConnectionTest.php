@@ -258,6 +258,35 @@ class ImapConnectionTest extends TestCase
         fclose($resource);
     }
 
+    public function testGetRawEmailKeepsSinglePartBase64MessageIntact(): void
+    {
+        // :: Setup
+        // Section "" is the whole message, headers included. The top-level
+        // Content-Transfer-Encoding only describes the body, so decoding the
+        // fetched bytes as base64 turns the headers into binary garbage.
+        $resource = fopen('php://memory', 'r');
+        $this->mockWrapper->method('open')->willReturn($resource);
+        $this->imapConnection->openConnection();
+        $rawEmail = "Return-Path: <sender@example.com>\r\n"
+            . "From: sender@example.com\r\n"
+            . "To: thread@offpost.no\r\n"
+            . "Subject: Innsyn\r\n"
+            . "MIME-Version: 1.0\r\n"
+            . "Content-Type: text/plain; charset=utf-8\r\n"
+            . "Content-Transfer-Encoding: base64\r\n"
+            . "\r\n"
+            . base64_encode("Hei, her er svaret på innsynskravet.") . "\r\n";
+        $this->mockWrapper->method('fetchbody')->with($resource, 7, '', FT_UID)->willReturn($rawEmail);
+        $this->mockWrapper->method('fetchstructure')->willReturn((object) ['type' => 0, 'encoding' => 3]);
+
+        // :: Act
+        $result = $this->imapConnection->getRawEmail(7);
+
+        // :: Assert
+        $this->assertEquals($rawEmail, $result);
+        fclose($resource);
+    }
+
     public function testListFoldersSuccess()
     {
         // Setup a mock connection first

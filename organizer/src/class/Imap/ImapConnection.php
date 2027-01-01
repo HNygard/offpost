@@ -393,11 +393,12 @@ class ImapConnection {
         $this->fetchedBytes += strlen($content);
         $structure = $this->getFetchstructure($uid, FT_UID);
         
-        // Check encoding of the main message
+        // Check encoding of the main message.
+        // BASE64 (encoding 3) is deliberately not decoded: section "" is the whole
+        // message including headers, so base64_decode() would turn the headers into
+        // binary garbage. The parser decodes the body from the stored raw message.
         if (isset($structure->encoding)) {
-            if ($structure->encoding == 3) { // BASE64
-                $content = base64_decode($content);
-            } elseif ($structure->encoding == 4) { // QUOTED-PRINTABLE
+            if ($structure->encoding == 4) { // QUOTED-PRINTABLE
                 $content = quoted_printable_decode($content);
             }
         }
